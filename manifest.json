@@ -1,0 +1,13 @@
+{
+  "background_color": "#f4f7f6",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "jade-kelpie-2b3a8c.netlify",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "jade-kelpie-2b3a8c.netlify",
+  "start_url": "/",
+  "theme_color": "#4a90e2",
+  "id": "NotesWork ",
+  "description": "A simple, secure, and fast note-taking app with online support, auto-save drafts, media attachments, and dark mode."
+}

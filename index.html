@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NotesWork</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+            --primary: #4a90e2;
+            --card-bg: #fff;
+            --border: #ddd;
+            --danger: #e74c3c;
+        }
+        
+        [data-theme="dark"] {
+            --bg-color: #121212;
+            --text-color: #f4f4f4;
+            --primary: #1e88e5;
+            --card-bg: #1e1e1e;
+            --border: #333;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-color); transition: 0.3s; overflow-x: hidden; }
+
+        .screen { display: none; width: 100vw; height: 100vh; flex-direction: column; }
+        .active { display: flex; }
+
+        #offline-screen { justify-content: center; align-items: center; background: var(--card-bg); color: var(--text-color); gap: 20px; text-align: center; padding: 20px; z-index: 3000; }
+        .offline-icon { font-size: 80px; }
+        .offline-title { font-size: 26px; font-weight: bold; }
+        .offline-desc { font-size: 15px; opacity: 0.7; max-width: 350px; line-height: 1.5; }
+
+        #splash { justify-content: center; align-items: center; background: var(--primary); color: white; gap: 20px; }
+        .splash-logo { font-size: 80px; animation: bounce 1.5s infinite alternate; }
+        .splash-title { font-size: 32px; font-weight: bold; letter-spacing: 1px; }
+        .loader-container { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 10px; }
+        .loader { border: 5px solid rgba(255, 255, 255, 0.3); border-top: 5px solid white; border-radius: 50%; width: 45px; height: 45px; animation: spin 1s linear infinite; }
+        .loading-text { font-size: 14px; font-weight: 500; letter-spacing: 0.5px; opacity: 0.9; }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes bounce { 0% { transform: translateY(0); } 100% { transform: translateY(-12px); } }
+
+        #setup { justify-content: center; align-items: center; padding: 20px; text-align: center; }
+        input, select, button { width: 100%; max-width: 300px; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid var(--border); font-size: 16px; background: var(--card-bg); color: var(--text-color); outline: none; }
+        button { background: var(--primary); color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { opacity: 0.9; }
+
+        header { display: flex; justify-content: space-between; align-items: center; padding: 15px; background: var(--primary); color: white; }
+        .menu-btn { cursor: pointer; font-size: 24px; }
+        .workspace { flex: 1; padding: 15px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+        .workspace input { max-width: 100%; border: none; border-bottom: 2px solid var(--border); border-radius: 0; background: transparent; font-size: 20px; }
+        .workspace textarea { flex: 1; min-height: 150px; padding: 10px; border: none; background: transparent; color: var(--text-color); font-size: 16px; resize: none; }
+        
+        .media-preview { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+        .media-preview img, .media-preview video { width: 100px; height: 100px; object-fit: cover; border-radius: 8px; }
+        .file-upload-btn { background: var(--card-bg); color: var(--primary); border: 2px dashed var(--primary); max-width: 100%; }
+
+        #sidebar { position: fixed; left: -300px; top: 0; width: 280px; height: 100%; background: var(--card-bg); box-shadow: 2px 0 10px rgba(0,0,0,0.1); transition: 0.3s; z-index: 1000; padding: 20px; display: flex; flex-direction: column; }
+        #sidebar.open { left: 0; }
+        .close-btn { align-self: flex-end; cursor: pointer; font-size: 24px; color: var(--danger); }
+        .sidebar-item { margin: 15px 0; }
+        .note-card { background: var(--bg-color); padding: 10px; margin-bottom: 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; border: 1px solid var(--border); }
+        .delete-btn { color: var(--danger); font-size: 20px; cursor: pointer; }
+
+        #ad-modal { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.9); z-index: 2000; display: none; justify-content: center; align-items: center; flex-direction: column; color: white; text-align: center; padding: 20px; }
+        #ad-modal video { max-width: 90%; max-height: 50%; border-radius: 10px; }
+        #ad-timer { font-size: 20px; margin-top: 20px; font-weight: bold; }
+        
+        #overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999; display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="offline-screen" class="screen">
+        <div class="offline-icon">📡</div>
+        <div class="offline-title">No Internet Connection</div>
+        <div class="offline-desc">NotesWork requires an active network connection to function. Please turn on your internet connection to continue.</div>
+        <button id="retry-btn">Turn On Network / Retry</button>
+    </div>
+
+    <div id="splash" class="screen">
+        <div class="splash-logo">📝</div>
+        <div class="splash-title">NotesWork</div>
+        <div class="loader-container">
+            <div class="loader"></div>
+            <div class="loading-text">Loading workspace...</div>
+        </div>
+    </div>
+
+    <div id="setup" class="screen">
+        <h2>Welcome to NotesWork!</h2>
+        <input type="text" id="setup-name" placeholder="Enter your name">
+        <select id="setup-lang"></select>
+        <button id="setup-btn">Start Writing</button>
+    </div>
+
+    <div id="main" class="screen">
+        <header>
+            <div class="menu-btn" id="menu-toggle-btn">☰</div>
+            <div id="header-title">NotesWork</div>
+            <div class="theme-toggle" id="theme-toggle-btn" style="cursor: pointer; font-size: 20px;">🌙/☀️</div>
+        </header>
+
+        <div class="workspace">
+            <input type="text" id="note-title" placeholder="Title...">
+            <textarea id="note-content" placeholder="Start writing here (Auto-saves)..."></textarea>
+            
+            <div class="media-preview" id="media-preview"></div>
+            
+            <button class="file-upload-btn" id="add-media-btn">+ Add Media (Photo/Video)</button>
+            <input type="file" id="media-upload" accept="image/*,video/*" style="display: none;">
+            
+            <button id="save-note-btn">💾 Save Note</button>
+        </div>
+    </div>
+
+    <div id="overlay"></div>
+    <div id="sidebar">
+        <div class="close-btn" id="sidebar-close-btn">✖</div>
+        
+        <div class="sidebar-item">
+            <h3>Profile Settings</h3>
+            <input type="text" id="edit-name" placeholder="Name">
+            <select id="edit-lang"></select>
+        </div>
+
+        <div class="sidebar-item">
+            <h3>Total Saved Notes: <span id="note-counter">0</span></h3>
+        </div>
+
+        <div class="sidebar-item" style="flex:1; overflow-y: auto;">
+            <h3>Your Notes</h3>
+            <div id="saved-notes-list"></div>
+        </div>
+
+        <div class="sidebar-item">
+            <button style="background: var(--danger);" id="reset-app-btn">🗑️ Reset App Data</button>
+        </div>
+    </div>
+
+    <div id="ad-modal">
+        <h2>NotesWork - Sponsored Ad</h2>
+        <p>Please watch the ad to save your note securely...</p>
+        <video id="ad-video" src="https://www.w3schools.com/html/mov_bbb.mp4" autoplay muted loop></video>
+        <div id="ad-timer">Saving in 5 seconds...</div>
+    </div>
+
+    <script>
+        const languages = [
+            "English", "Hindi (हिन्दी)", "Spanish (Español)", "French (Français)", "Mandarin (中文)", 
+            "Arabic (العربية)", "Bengali (বাংলা)", "Russian (Русский)", "Portuguese (Português)", 
+            "Urdu (اردو)", "Indonesian (Bahasa Indonesia)", "German (Deutsch)", "Japanese (日本語)", 
+            "Marathi (मराठी)", "Telugu (తెలుగు)", "Turkish (Türkçe)", "Tamil (தமிழ்)", 
+            "Vietnamese (Tiếng Việt)", "Korean (한국어)", "Italian (Italiano)", "Gujarati (ગુજરાતી)", 
+            "Punjabi (ਪੰਜਾਬੀ)", "Bhojpuri (भोजपुरी)", "Swahili (Kiswahili)", "Dutch (Nederlands)",
+            "Polish (Polski)", "Persian (فارسی)", "Javanese (Basa Jawa)", "Hausa (هَوُسَ)"
+        ];
+
+        const setupLang = document.getElementById('setup-lang');
+        const editLang = document.getElementById('edit-lang');
+
+        languages.forEach(lang => {
+            setupLang.innerHTML += `<option value="${lang}">${lang}</option>`;
+            editLang.innerHTML += `<option value="${lang}">${lang}</option>`;
+        });
+
+        let currentUser = localStorage.getItem('noteswork_userName');
+        let currentLang = localStorage.getItem('noteswork_userLang');
+        let savedNotes = JSON.parse(localStorage.getItem('noteswork_notes') || '[]');
+        let currentMedia = [];
+
+        function verifyNetworkConnection() {
+            if (!navigator.onLine) {
+                document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+                document.getElementById('offline-screen').classList.add('active');
+                return false;
+            }
+            return true;
+        }
+
+        window.addEventListener('online', () => {
+            if (document.getElementById('offline-screen').classList.contains('active')) {
+                location.reload();
+            }
+        });
+
+        window.addEventListener('offline', () => {
+            verifyNetworkConnection();
+        });
+
+        document.getElementById('retry-btn').addEventListener('click', () => {
+            if (navigator.onLine) {
+                location.reload();
+            } else {
+                alert("Internet connection is still offline. Please turn on your network.");
+            }
+        });
+
+        window.onload = () => {
+            if (!verifyNetworkConnection()) return;
+
+            document.getElementById('splash').classList.add('active');
+            setTimeout(() => {
+                document.getElementById('splash').classList.remove('active');
+                if (!currentUser) {
+                    document.getElementById('setup').classList.add('active');
+                } else {
+                    document.getElementById('main').classList.add('active');
+                    loadApp();
+                }
+            }, 3000);
+        };
+
+        document.getElementById('setup-btn').addEventListener('click', () => {
+            if (!verifyNetworkConnection()) return;
+            let name = document.getElementById('setup-name').value.trim();
+            let lang = document.getElementById('setup-lang').value;
+            if(!name) return alert("Please enter your name!");
+            
+            localStorage.setItem('noteswork_userName', name);
+            localStorage.setItem('noteswork_userLang', lang);
+            currentUser = name; 
+            currentLang = lang;
+            
+            document.getElementById('setup').classList.remove('active');
+            document.getElementById('main').classList.add('active');
+            loadApp();
+        });
+
+        function loadApp() {
+            document.getElementById('header-title').innerText = `NotesWork - Hello, ${currentUser}`;
+            document.getElementById('edit-name').value = currentUser;
+            document.getElementById('edit-lang').value = currentLang;
+            
+            if(localStorage.getItem('noteswork_theme') === 'dark') {
+                document.body.setAttribute('data-theme', 'dark');
+            }
+
+            document.getElementById('note-title').value = localStorage.getItem('noteswork_draftTitle') || '';
+            document.getElementById('note-content').value = localStorage.getItem('noteswork_draftContent') || '';
+            
+            renderNotes();
+        }
+
+        document.getElementById('edit-name').addEventListener('input', updateProfile);
+        document.getElementById('edit-lang').addEventListener('change', updateProfile);
+
+        function updateProfile() {
+            currentUser = document.getElementById('edit-name').value;
+            currentLang = document.getElementById('edit-lang').value;
+            localStorage.setItem('noteswork_userName', currentUser);
+            localStorage.setItem('noteswork_userLang', currentLang);
+            document.getElementById('header-title').innerText = `NotesWork - Hello, ${currentUser}`;
+        }
+
+        document.getElementById('note-title').addEventListener('input', autoSaveDraft);
+        document.getElementById('note-content').addEventListener('input', autoSaveDraft);
+
+        function autoSaveDraft() {
+            localStorage.setItem('noteswork_draftTitle', document.getElementById('note-title').value);
+            localStorage.setItem('noteswork_draftContent', document.getElementById('note-content').value);
+        }
+
+        document.getElementById('add-media-btn').addEventListener('click', () => {
+            if (!verifyNetworkConnection()) return;
+            document.getElementById('media-upload').click();
+        });
+
+        document.getElementById('media-upload').addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                currentMedia.push({ type: file.type.includes('video') ? 'video' : 'image', data: e.target.result });
+                renderMediaPreview();
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function renderMediaPreview() {
+            const preview = document.getElementById('media-preview');
+            preview.innerHTML = '';
+            currentMedia.forEach(media => {
+                if (media.type === 'image') {
+                    preview.innerHTML += `<img src="${media.data}">`;
+                } else {
+                    preview.innerHTML += `<video src="${media.data}" autoplay muted loop></video>`;
+                }
+            });
+        }
+
+        document.getElementById('menu-toggle-btn').addEventListener('click', toggleSidebar);
+        document.getElementById('sidebar-close-btn').addEventListener('click', toggleSidebar);
+        document.getElementById('overlay').addEventListener('click', toggleSidebar);
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('overlay');
+            sidebar.classList.toggle('open');
+            overlay.style.display = sidebar.classList.contains('open') ? 'block' : 'none';
+        }
+
+        function renderNotes() {
+            document.getElementById('note-counter').innerText = savedNotes.length;
+            const list = document.getElementById('saved-notes-list');
+            list.innerHTML = '';
+            savedNotes.forEach((note, index) => {
+                const card = document.createElement('div');
+                card.className = 'note-card';
+                card.innerHTML = `<span><b>${note.title || 'Untitled'}</b><br><small>${note.date || ''}</small></span>
+                                  <span class="delete-btn">🗑️</span>`;
+                
+                card.addEventListener('click', () => openNote(index));
+                card.querySelector('.delete-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    deleteNote(index);
+                });
+                list.appendChild(card);
+            });
+        }
+
+        function openNote(index) {
+            document.getElementById('note-title').value = savedNotes[index].title;
+            document.getElementById('note-content').value = savedNotes[index].content;
+            currentMedia = savedNotes[index].media || [];
+            renderMediaPreview();
+            toggleSidebar();
+        }
+
+        function deleteNote(index) {
+            if(confirm("Delete this note from NotesWork?")) {
+                savedNotes.splice(index, 1);
+                localStorage.setItem('noteswork_notes', JSON.stringify(savedNotes));
+                renderNotes();
+            }
+        }
+
+        document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+            const isDark = document.body.getAttribute('data-theme') === 'dark';
+            document.body.setAttribute('data-theme', isDark ? 'light' : 'dark');
+            localStorage.setItem('noteswork_theme', isDark ? 'light' : 'dark');
+        });
+
+        document.getElementById('save-note-btn').addEventListener('click', triggerAdAndSave);
+
+        function triggerAdAndSave() {
+            if (!verifyNetworkConnection()) return;
+            const title = document.getElementById('note-title').value;
+            const content = document.getElementById('note-content').value;
+            if(!title && !content) return alert("Note is empty!");
+            
+            const adModal = document.getElementById('ad-modal');
+            const adTimer = document.getElementById('ad-timer');
+            const adVideo = document.getElementById('ad-video');
+            
+            adModal.style.display = 'flex';
+            adVideo.play();
+            
+            let timeLeft = 5;
+            adTimer.innerText = `Saving in ${timeLeft} seconds...`;
+            
+            const interval = setInterval(() => {
+                timeLeft--;
+                adTimer.innerText = `Saving in ${timeLeft} seconds...`;
+                if(timeLeft <= 0) {
+                    clearInterval(interval);
+                    adVideo.pause();
+                    adModal.style.display = 'none';
+                    saveNoteData();
+                }
+            }, 1000);
+        }
+
+        function saveNoteData() {
+            const title = document.getElementById('note-title').value;
+            const content = document.getElementById('note-content').value;
+            
+            savedNotes.push({ 
+                title, 
+                content, 
+                media: currentMedia, 
+                date: new Date().toLocaleDateString() 
+            });
+            localStorage.setItem('noteswork_notes', JSON.stringify(savedNotes));
+            
+            localStorage.removeItem('noteswork_draftTitle');
+            localStorage.removeItem('noteswork_draftContent');
+            document.getElementById('note-title').value = '';
+            document.getElementById('note-content').value = '';
+            currentMedia = [];
+            renderMediaPreview();
+            renderNotes();
+            alert("Note Saved Successfully in NotesWork!");
+        }
+
+        document.getElementById('reset-app-btn').addEventListener('click', () => {
+            if(confirm("🚨 WARNING: This will delete ALL your NotesWork data. Are you sure?")) {
+                localStorage.clear();
+                location.reload();
+            }
+        });
+    </script>
+</body>
+</html>
